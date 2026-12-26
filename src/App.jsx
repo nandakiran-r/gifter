@@ -1,360 +1,341 @@
-import { useState, useRef, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import SnowCanvas from './components/SnowCanvas';
+import Confetti from './components/Confetti';
+import GiftBox from './components/GiftBox';
+import NameForm from './components/NameForm';
+import NoteCard from './components/NoteCard';
+import { pickMessage } from './data/messages';
+import { playClick, playReveal, playUnwrap } from './utils/sound';
 
-// Custom Christmas messages
-const MESSAGES = [
-  (name) => `Merry Christmas, ${name}! May your holidays be wrapped in joy, tied with love, and delivered straight to your heart. 🎄`,
-  (name) => `Ho ho ho, ${name}! This little gift carries a big wish — that your season sparkles with magic, laughter, and warm cocoa by the fire. ☕✨`,
-  (name) => `Dear ${name}, you're on the nice list (obviously). Wishing you a Christmas filled with sparkle, sweet surprises, and all your favorite things. 🎁`,
-  (name) => `${name}, may your Christmas be bright, your heart be light, and your new year even brighter. Sending you holiday cheer! 🌟`,
-  (name) => `A Christmas wish for you, ${name}: may peace find your home, joy find your table, and love find every corner of your days. 🕊️❤️`,
-];
+const STORAGE_KEY = 'gifter:name';
 
-const SNOW_COUNT = 50;
-const STAR_COUNT = 70;
-const CONFETTI_COUNT = 120;
-const ORNAMENT_COUNT = 12;
+function readSavedName() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
-export default function App() {
-  const [name, setName] = useState('');
-  const [stage, setStage] = useState('intro'); // intro | opening | note
-  const [isOpening, setIsOpening] = useState(false);
-  const [confetti, setConfetti] = useState([]);
-  const messageRef = useRef('');
-  const timerRef = useRef(null);
-  const presentRef = useRef(null);
-
-  // Pick a message once and keep it stable
-  useEffect(() => {
-    const pick = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
-    messageRef.current = pick(name || 'friend');
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [name]);
-
-  // Generate confetti when note stage opens
-  useEffect(() => {
-    if (stage === 'note') {
-      const pieces = Array.from({ length: CONFETTI_COUNT }, (_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        duration: 0.9 + Math.random() * 1.8,
-        delay: Math.random() * 0.8,
-        size: 7 + Math.random() * 12,
-        rotate: Math.random() * 360,
-        bg: ['var(--red)', 'var(--green)', 'var(--cream)', 'var(--gold)'][Math.floor(Math.random() * 4)],
-      }));
-      setConfetti(pieces);
-    }
-  }, [stage]);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setIsOpening(true);
-    timerRef.current = setTimeout(() => {
-      setStage('opening');
-    }, 800);
-  };
-
-  const handleOpenGift = () => {
-    setStage('note');
-  };
-
-  const handleRestart = () => {
-    setStage('intro');
-    setIsOpening(false);
-    setName('');
-    setConfetti([]);
-  };
-
-  const snowflakes = useSnowflakes();
-  const stars = useStars();
-  const ornaments = useOrnaments();
-
+function Sparkle({ size = 20 }) {
   return (
-    <div className="app">
-      {/* Background gradient mesh */}
-      <div className="mesh"></div>
-
-      {/* Stars */}
-      <div className="stars">
-        {stars.map((s) => (
-          <div
-            key={s.id}
-            className="star"
-            style={{
-              left: `${s.left}%`,
-              top: `${s.top}%`,
-              width: `${s.size}px`,
-              height: `${s.size}px`,
-              animationDuration: `${s.duration}s`,
-              animationDelay: `${s.delay}s`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Snow */}
-      <div className="snow-layer">
-        {snowflakes.map((flake) => (
-          <div
-            key={flake.id}
-            className="snowflake"
-            style={{
-              left: `${flake.left}%`,
-              animationDuration: `${flake.duration}s`,
-              animationDelay: `${flake.delay}s`,
-              fontSize: `${flake.size}px`,
-              opacity: flake.opacity,
-            }}
-          >
-            {flake.char}
-          </div>
-        ))}
-      </div>
-
-      {/* Floating ornaments */}
-      <div className="ornaments">
-        {ornaments.map((o) => (
-          <div
-            key={o.id}
-            className="ornament"
-            style={{
-              left: `${o.left}%`,
-              top: `${o.top}%`,
-              width: `${o.size}px`,
-              height: `${o.size}px`,
-              background: o.color,
-              boxShadow: `0 0 20px ${o.color}, 0 0 40px ${o.color}`,
-              animationDuration: `${o.duration}s`,
-              animationDelay: `${o.delay}s`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Header */}
-      <header>
-        <div className="logo">
-          <span className="gift-icon">🎁</span>
-          GIFTER
-        </div>
-        {stage !== 'intro' && (
-          <button
-            className="nav-btn"
-            onClick={handleRestart}
-            aria-label="Send another gift"
-          >
-            ↩ Send another gift
-          </button>
-        )}
-      </header>
-
-      {/* ===== INTRO / LANDING ===== */}
-      {stage === 'intro' && (
-        <section className="hero">
-          {/* Present centerpiece */}
-          <div className="present-wrap">
-            <motion.div
-              ref={presentRef}
-              className="present"
-              whileHover={{ scale: 1.04, rotate: 2 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={handleSubmit}
-            >
-              <div className="present-top" />
-              <div className="present-side present-front" />
-              <div className="present-side present-right" />
-              <div className="ribbon vertical" />
-              <div className="ribbon horizontal" />
-              <div className="bow">
-                <div className="loop loop-tl" />
-                <div className="loop loop-tr" />
-                <div className="loop loop-bl" />
-                <div className="loop loop-br" />
-                <div className="knot" />
-              </div>
-              <div className="present-glow" />
-              <span className="present-tag">To: You</span>
-            </motion.div>
-
-            <p className="present-hint">
-              {isOpening ? 'Unwrapping your gift…' : 'Tap the present to begin'}
-            </p>
-          </div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="hero-copy"
-          >
-            <span className="badge">A Christmas gift, just for you</span>
-            <h1 className="title">
-              What's your name,<br />
-              <span className="gold">friend</span>?
-            </h1>
-            <p className="subtitle">
-              Enter your name below to receive a custom Christmas note from Gifter.
-            </p>
-          </motion.div>
-
-          <motion.form
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.7 }}
-            onSubmit={handleSubmit}
-            className="entry-form"
-          >
-            <div className="input-wrapper">
-              <label className="input-label">Your name</label>
-              <input
-                className="name-input"
-                type="text"
-                placeholder="e.g. Maya"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoFocus
-                maxLength={24}
-                disabled={isOpening}
-              />
-              <button
-                type="submit"
-                className={`enter-btn ${isOpening ? 'btn-loading' : ''}`}
-                disabled={isOpening || !name.trim()}
-              >
-                {isOpening ? 'Opening…' : 'Open gift'}
-              </button>
-            </div>
-            {!name.trim() && isOpening ? (
-              <p className="input-error">Please enter your name</p>
-            ) : null}
-          </motion.form>
-        </section>
-      )}
-
-      {/* ===== OPENING ===== */}
-      {stage === 'opening' && (
-        <section className="reveal">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', damping: 16, stiffness: 120 }}
-          >
-            <div className="gift-stage">
-              <div
-                className="gift-box"
-                onClick={handleOpenGift}
-                role="button"
-                tabIndex={0}
-                aria-label="Open your Christmas gift"
-                onKeyDown={(e) => e.key === 'Enter' && handleOpenGift()}
-              >
-                <div className="gift-face gift-front">
-                  <div className="gift-ribbon" />
-                  <div className="gift-bow" />
-                  <div className="shine" />
-                </div>
-                <div className="gift-face gift-back" />
-                <div className="gift-side" />
-                <div className="gift-lid" />
-                <div className="tag">To: {name.trim() || 'friend'}</div>
-              </div>
-            </div>
-            <p className="hint">Click the gift to open it 🎁</p>
-          </motion.div>
-        </section>
-      )}
-
-      {/* ===== NOTE ===== */}
-      {stage === 'note' && (
-        <section className="reveal">
-          <div className="note-card">
-            <div className="note-seal">🎄</div>
-            <h2 className="note-title">Merry Christmas! 🎄</h2>
-            <p className="to-line">To: {name.trim()}</p>
-            <p className="note-body">{messageRef.current}</p>
-            <p className="note-signature">— With love, Gifter 🎁</p>
-            <button className="btn-retry" onClick={handleRestart}>
-              Send another gift
-            </button>
-          </div>
-          <div className="confetti">
-            {confetti.map((p) => (
-              <div
-                key={p.id}
-                className="confetti-piece"
-                style={{
-                  left: `${p.left}%`,
-                  animationDuration: `${p.duration}s`,
-                  animationDelay: `${p.delay}s`,
-                  fontSize: `${p.size}px`,
-                  background: p.bg,
-                  transform: `rotate(${p.rotate}deg)`,
-                }}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <footer>
-        Gifter • A Christmas gift experience &nbsp;·&nbsp; Made with ❤️ and ✨
-      </footer>
-    </div>
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
+      <path d="M12 1.5c.6 5.4 5.1 9.9 10.5 10.5C17.1 12.6 12.6 17.1 12 22.5 11.4 17.1 6.9 12.6 1.5 12 6.9 11.4 11.4 6.9 12 1.5Z" />
+    </svg>
   );
 }
 
-// --- Helpers ---
-
-function useSnowflakes() {
-  const ref = useRef();
-  if (!ref.current) {
-    const chars = ['❄', '❅', '❆', '*', '·'];
-    ref.current = Array.from({ length: SNOW_COUNT }, (_, i) => ({
-      id: i,
-      left: Math.random() * 100,
-      duration: 10 + Math.random() * 20,
-      delay: Math.random() * 20,
-      size: 12 + Math.random() * 18,
-      opacity: 0.4 + Math.random() * 0.6,
-      char: chars[Math.floor(Math.random() * chars.length)],
-    }));
-  }
-  return ref.current;
+function SoundIcon({ on }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+      {on ? (
+        <>
+          <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M19 6a8.5 8.5 0 0 1 0 12" />
+        </>
+      ) : (
+        <path d="m17 9 5 5m0-5-5 5" />
+      )}
+    </svg>
+  );
 }
 
-function useStars() {
-  const ref = useRef();
-  if (!ref.current) {
-    ref.current = Array.from({ length: STAR_COUNT }, (_, i) => ({
-      id: i,
-      left: Math.random() * 100,
-      top: Math.random() * 100,
-      size: 1 + Math.random() * 3,
-      duration: 3 + Math.random() * 5,
-      delay: Math.random() * 6,
-    }));
-  }
-  return ref.current;
-}
+export default function App() {
+  const [stage, setStage] = useState('landing'); // landing | unwrapping | note
+  const [name, setName] = useState(readSavedName);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const [burstKey, setBurstKey] = useState(0);
 
-function useOrnaments() {
-  const ref = useRef();
-  if (!ref.current) {
-    const colors = ['#d0021b', '#0b7a3c', '#f2b84b', '#fffaf0'];
-    ref.current = Array.from({ length: ORNAMENT_COUNT }, (_, i) => ({
-      id: i,
-      left: 10 + Math.random() * 80,
-      top: -10 + Math.random() * 90,
-      size: 14 + Math.random() * 26,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      duration: 6 + Math.random() * 8,
-      delay: Math.random() * 5,
-    }));
-  }
-  return ref.current;
+  const inputRef = useRef(null);
+  const timers = useRef([]);
+
+  const clearTimers = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+
+  useEffect(() => clearTimers, []);
+
+  // Twinkling star field
+  const stars = useMemo(
+    () =>
+      Array.from({ length: 28 }, () => ({
+        left: Math.random() * 100,
+        top: Math.random() * 100,
+        size: 1 + Math.random() * 2.2,
+        delay: Math.random() * 5,
+        duration: 2.6 + Math.random() * 3.4,
+        opacity: 0.35 + Math.random() * 0.55,
+      })),
+    []
+  );
+
+  const focusInput = useCallback(() => inputRef.current?.focus(), []);
+
+  const handleNameChange = (value) => {
+    setName(value);
+    if (error) setError(false);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = name.trim().replace(/\s+/g, ' ');
+    if (!trimmed) {
+      setError(true);
+      focusInput();
+      return;
+    }
+    clearTimers();
+    setName(trimmed);
+    setError(false);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, trimmed);
+    } catch {
+      /* storage unavailable */
+    }
+    setNote(pickMessage(trimmed));
+    setStage('unwrapping');
+    playUnwrap(soundOn);
+    timers.current.push(
+      setTimeout(() => {
+        setStage('note');
+        setBurstKey((k) => k + 1);
+        playReveal(soundOn);
+      }, 2000)
+    );
+  };
+
+  const handleRestart = () => {
+    clearTimers();
+    playClick(soundOn);
+    setStage('landing');
+    setNote('');
+    setError(false);
+    timers.current.push(setTimeout(() => inputRef.current?.focus(), 450));
+  };
+
+  const toggleSound = () => {
+    setSoundOn((prev) => {
+      const next = !prev;
+      if (next) playClick(true);
+      return next;
+    });
+  };
+
+  const liveMessage =
+    stage === 'unwrapping'
+      ? 'Unwrapping your gift'
+      : stage === 'note'
+        ? `Your Christmas note is ready, ${name}`
+        : '';
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="app">
+        {/* Ambient background */}
+        <div className="bg" aria-hidden="true">
+          <div className="aurora aurora-a" />
+          <div className="aurora aurora-b" />
+          <div className="aurora aurora-c" />
+          <div className="bg-vignette" />
+        </div>
+
+        <div className="twinkles" aria-hidden="true">
+          {stars.map((s, i) => (
+            <span
+              key={i}
+              className="twinkle"
+              style={{
+                left: `${s.left}%`,
+                top: `${s.top}%`,
+                width: `${s.size}px`,
+                height: `${s.size}px`,
+                opacity: s.opacity,
+                animationDelay: `${s.delay}s`,
+                animationDuration: `${s.duration}s`,
+              }}
+            />
+          ))}
+        </div>
+
+        <SnowCanvas />
+        <Confetti burstKey={burstKey} />
+
+        <header className="site-header">
+          <a
+            className="brand"
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              if (stage !== 'landing') handleRestart();
+              else focusInput();
+            }}
+            aria-label="Gifter — Christmas Edition"
+          >
+            <span className="brand-mark">
+              <Sparkle size={22} />
+            </span>
+            <span className="brand-name">Gifter</span>
+            <span className="brand-sub">Christmas Edition</span>
+          </a>
+
+          <button
+            type="button"
+            className={`sound-btn${soundOn ? ' is-on' : ''}`}
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            aria-label={soundOn ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on'}
+          >
+            <SoundIcon on={soundOn} />
+            <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
+          </button>
+        </header>
+
+        <p className="sr-only" role="status" aria-live="polite">
+          {liveMessage}
+        </p>
+
+        <AnimatePresence mode="wait">
+          {stage === 'landing' && (
+            <motion.main
+              key="landing"
+              className="hero"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, y: -14 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="hero-inner">
+                <div className="hero-copy">
+                  <motion.span
+                    className="eyebrow"
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1, duration: 0.5 }}
+                  >
+                    <Sparkle size={13} />
+                    A little something from Gifter
+                  </motion.span>
+
+                  <motion.h1
+                    initial={{ opacity: 0, y: 22 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.18, duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    Unwrap your <em>Christmas</em> surprise.
+                  </motion.h1>
+
+                  <motion.p
+                    className="lede"
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3, duration: 0.6 }}
+                  >
+                    Tell me your name and I&apos;ll hand-wrap a note of holiday cheer —
+                    sealed with love, just for you.
+                  </motion.p>
+                </div>
+
+                <motion.div
+                  className="form-slot"
+                  initial={{ opacity: 0, y: 22 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.42, duration: 0.6 }}
+                >
+                  <NameForm
+                    inputRef={inputRef}
+                    name={name}
+                    onNameChange={handleNameChange}
+                    onSubmit={handleSubmit}
+                    busy={false}
+                    error={error}
+                  />
+                </motion.div>
+
+                <motion.div
+                  className="gift-slot"
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.2, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <GiftBox name={name.trim()} phase="idle" onTap={focusInput} />
+                  <p className="gift-caption">
+                    {name.trim()
+                      ? 'Ready when you are — tap “Unwrap my gift”'
+                      : 'Wrapped just for you — add your name to open it'}
+                  </p>
+                </motion.div>
+              </div>
+            </motion.main>
+          )}
+
+          {stage === 'unwrapping' && (
+            <motion.main
+              key="unwrapping"
+              className="stage-wrap"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="unwrap-inner">
+                <p className="unwrap-kicker">Hold tight, {name}</p>
+                <h2 className="unwrap-title">
+                  Unwrapping your gift
+                  <span className="dots" aria-hidden="true">
+                    <i>.</i>
+                    <i>.</i>
+                    <i>.</i>
+                  </span>
+                </h2>
+                <GiftBox name={name} phase="unwrap" />
+              </div>
+            </motion.main>
+          )}
+
+          {stage === 'note' && (
+            <motion.main
+              key="note"
+              className="stage-wrap"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="note-stage">
+                <p className="unwrap-kicker note-kicker-top">Your gift is open</p>
+                <NoteCard
+                  name={name}
+                  note={note}
+                  soundOn={soundOn}
+                  onRestart={handleRestart}
+                />
+                <p className="note-footnote">
+                  Made with warmth, a little magic &amp; plenty of snow ❄️
+                </p>
+              </div>
+            </motion.main>
+          )}
+        </AnimatePresence>
+
+        <footer className="site-footer">
+          <span>Gifter</span> · wrapped with warmth · delivered with snow
+        </footer>
+      </div>
+    </MotionConfig>
+  );
 }
