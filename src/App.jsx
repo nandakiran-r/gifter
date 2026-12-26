@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
 // Custom Christmas messages
@@ -10,9 +10,10 @@ const MESSAGES = [
   (name) => `A Christmas wish for you, ${name}: may peace find your home, joy find your table, and love find every corner of your days. 🕊️❤️`,
 ];
 
-const SNOW_COUNT = 46;
-const STAR_COUNT = 60;
-const CONFETTI_COUNT = 90;
+const SNOW_COUNT = 50;
+const STAR_COUNT = 70;
+const CONFETTI_COUNT = 120;
+const ORNAMENT_COUNT = 12;
 
 export default function App() {
   const [name, setName] = useState('');
@@ -21,7 +22,7 @@ export default function App() {
   const [confetti, setConfetti] = useState([]);
   const messageRef = useRef('');
   const timerRef = useRef(null);
-  const confettiRef = useRef(null);
+  const presentRef = useRef(null);
 
   // Pick a message once and keep it stable
   useEffect(() => {
@@ -38,9 +39,9 @@ export default function App() {
       const pieces = Array.from({ length: CONFETTI_COUNT }, (_, i) => ({
         id: i,
         left: Math.random() * 100,
-        duration: 0.8 + Math.random() * 1.6,
-        delay: Math.random() * 0.6,
-        size: 6 + Math.random() * 10,
+        duration: 0.9 + Math.random() * 1.8,
+        delay: Math.random() * 0.8,
+        size: 7 + Math.random() * 12,
         rotate: Math.random() * 360,
         bg: ['var(--red)', 'var(--green)', 'var(--cream)', 'var(--gold)'][Math.floor(Math.random() * 4)],
       }));
@@ -55,7 +56,7 @@ export default function App() {
     setIsOpening(true);
     timerRef.current = setTimeout(() => {
       setStage('opening');
-    }, 700);
+    }, 800);
   };
 
   const handleOpenGift = () => {
@@ -71,10 +72,14 @@ export default function App() {
 
   const snowflakes = useSnowflakes();
   const stars = useStars();
+  const ornaments = useOrnaments();
 
   return (
     <div className="app">
-      {/* Background */}
+      {/* Background gradient mesh */}
+      <div className="mesh"></div>
+
+      {/* Stars */}
       <div className="stars">
         {stars.map((s) => (
           <div
@@ -91,7 +96,9 @@ export default function App() {
           />
         ))}
       </div>
-      <div className="snow-container">
+
+      {/* Snow */}
+      <div className="snow-layer">
         {snowflakes.map((flake) => (
           <div
             key={flake.id}
@@ -109,112 +116,133 @@ export default function App() {
         ))}
       </div>
 
+      {/* Floating ornaments */}
+      <div className="ornaments">
+        {ornaments.map((o) => (
+          <div
+            key={o.id}
+            className="ornament"
+            style={{
+              left: `${o.left}%`,
+              top: `${o.top}%`,
+              width: `${o.size}px`,
+              height: `${o.size}px`,
+              background: o.color,
+              boxShadow: `0 0 20px ${o.color}, 0 0 40px ${o.color}`,
+              animationDuration: `${o.duration}s`,
+              animationDelay: `${o.delay}s`,
+            }}
+          />
+        ))}
+      </div>
+
       {/* Header */}
       <header>
         <div className="logo">
-          <span className="gift">🎁</span>
+          <span className="gift-icon">🎁</span>
           GIFTER
         </div>
         {stage !== 'intro' && (
           <button
-            className="nav-user"
+            className="nav-btn"
             onClick={handleRestart}
-            style={{ cursor: 'pointer', opacity: 0.9, transition: 'opacity 0.2s', background: 'none', border: 'none', color: 'inherit', font: 'inherit' }}
+            aria-label="Send another gift"
           >
             ↩ Send another gift
           </button>
         )}
       </header>
 
+      {/* ===== INTRO / LANDING ===== */}
       {stage === 'intro' && (
         <section className="hero">
-          <div className="tree-decor" aria-label="Christmas tree">
-            <svg
-              viewBox="0 0 240 320"
-              xmlns="http://www.w3.org/2000/svg"
-              role="img"
-              aria-labelledby="treeTitle treeDesc"
+          {/* Present centerpiece */}
+          <div className="present-wrap">
+            <motion.div
+              ref={presentRef}
+              className="present"
+              whileHover={{ scale: 1.04, rotate: 2 }}
+              whileTap={{ scale: 0.96 }}
+              onClick={handleSubmit}
             >
-              <title id="treeTitle">Christmas tree</title>
-              <desc id="treeDesc">A festive decorated Christmas tree with lights and a star</desc>
-              {/* Tree layers */}
-              <g fill="#0b7a3c">
-                <polygon points="120,20 150,90 90,90" />
-                <polygon points="120,60 165,140 75,140" />
-                <polygon points="120,110 180,190 60,190" />
-                <polygon points="120,170 195,250 45,250" />
-                <polygon points="120,230 210,300 30,300" />
-              </g>
-              <rect x="108" y="290" width="24" height="30" fill="#7a521a" />
-              {/* Lights */}
-              <g fill="#f2b84b">
-                <circle cx="78" cy="95" r="3" />
-                <circle cx="162" cy="95" r="3" />
-                <circle cx="62" cy="145" r="3" />
-                <circle cx="178" cy="145" r="3" />
-                <circle cx="48" cy="200" r="3" />
-                <circle cx="192" cy="200" r="3" />
-                <circle cx="40" cy="255" r="3" />
-                <circle cx="200" cy="255" r="3" />
-                <circle cx="120" cy="220" r="3.5" />
-              </g>
-              <g fill="#f2b84b">
-                <polygon points="120,10 130,35 145,35 132,45 138,60 120,50 102,60 108,45 95,35 110,35" />
-              </g>
-            </svg>
+              <div className="present-top" />
+              <div className="present-side present-front" />
+              <div className="present-side present-right" />
+              <div className="ribbon vertical" />
+              <div className="ribbon horizontal" />
+              <div className="bow">
+                <div className="loop loop-tl" />
+                <div className="loop loop-tr" />
+                <div className="loop loop-bl" />
+                <div className="loop loop-br" />
+                <div className="knot" />
+              </div>
+              <div className="present-glow" />
+              <span className="present-tag">To: You</span>
+            </motion.div>
+
+            <p className="present-hint">
+              {isOpening ? 'Unwrapping your gift…' : 'Tap the present to begin'}
+            </p>
           </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
+            transition={{ duration: 0.8, delay: 0.4 }}
+            className="hero-copy"
           >
+            <span className="badge">A Christmas gift, just for you</span>
             <h1 className="title">
-              A Christmas gift<span className="gold"> for you</span>
+              What's your name,<br />
+              <span className="gold">friend</span>?
             </h1>
             <p className="subtitle">
-              Enter your name to open a custom note from Gifter this holiday season.
+              Enter your name below to receive a custom Christmas note from Gifter.
             </p>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
+          <motion.form
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
+            transition={{ duration: 0.8, delay: 0.7 }}
+            onSubmit={handleSubmit}
+            className="entry-form"
           >
-            <form className="entry-card" onSubmit={handleSubmit}>
-              <h2>What's your name?</h2>
-              <p>Type it in and let the magic begin ✨</p>
-              <div className="form-group">
-                <input
-                  className="input"
-                  type="text"
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoFocus
-                  maxLength={30}
-                  disabled={isOpening}
-                />
-                <button
-                  type="submit"
-                  className={`btn-enter ${isOpening ? 'btn-loading' : ''}`}
-                  disabled={isOpening || !name.trim()}
-                >
-                  {isOpening ? 'Opening…' : 'Enter Gifter'}
-                </button>
-              </div>
-            </form>
-          </motion.div>
+            <div className="input-wrapper">
+              <label className="input-label">Your name</label>
+              <input
+                className="name-input"
+                type="text"
+                placeholder="e.g. Maya"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+                maxLength={24}
+                disabled={isOpening}
+              />
+              <button
+                type="submit"
+                className={`enter-btn ${isOpening ? 'btn-loading' : ''}`}
+                disabled={isOpening || !name.trim()}
+              >
+                {isOpening ? 'Opening…' : 'Open gift'}
+              </button>
+            </div>
+            {!name.trim() && isOpening ? (
+              <p className="input-error">Please enter your name</p>
+            ) : null}
+          </motion.form>
         </section>
       )}
 
+      {/* ===== OPENING ===== */}
       {stage === 'opening' && (
         <section className="reveal">
           <motion.div
             initial={{ opacity: 0, scale: 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', damping: 14, stiffness: 100 }}
+            transition={{ type: 'spring', damping: 16, stiffness: 120 }}
           >
             <div className="gift-stage">
               <div
@@ -236,17 +264,17 @@ export default function App() {
                 <div className="tag">To: {name.trim() || 'friend'}</div>
               </div>
             </div>
-            <p className="subtitle" style={{ marginTop: '0.5rem', color: '#cbd5e1', fontSize: '1rem' }}>
-              Click the gift to open it 🎁
-            </p>
+            <p className="hint">Click the gift to open it 🎁</p>
           </motion.div>
         </section>
       )}
 
+      {/* ===== NOTE ===== */}
       {stage === 'note' && (
         <section className="reveal">
           <div className="note-card">
-            <h2>Merry Christmas! 🎄</h2>
+            <div className="note-seal">🎄</div>
+            <h2 className="note-title">Merry Christmas! 🎄</h2>
             <p className="to-line">To: {name.trim()}</p>
             <p className="note-body">{messageRef.current}</p>
             <p className="note-signature">— With love, Gifter 🎁</p>
@@ -254,7 +282,7 @@ export default function App() {
               Send another gift
             </button>
           </div>
-          <div className="confetti" ref={confettiRef}>
+          <div className="confetti">
             {confetti.map((p) => (
               <div
                 key={p.id}
@@ -265,6 +293,7 @@ export default function App() {
                   animationDelay: `${p.delay}s`,
                   fontSize: `${p.size}px`,
                   background: p.bg,
+                  transform: `rotate(${p.rotate}deg)`,
                 }}
               />
             ))}
@@ -288,10 +317,10 @@ function useSnowflakes() {
     ref.current = Array.from({ length: SNOW_COUNT }, (_, i) => ({
       id: i,
       left: Math.random() * 100,
-      duration: 10 + Math.random() * 15,
+      duration: 10 + Math.random() * 20,
       delay: Math.random() * 20,
-      size: 10 + Math.random() * 14,
-      opacity: 0.5 + Math.random() * 0.5,
+      size: 12 + Math.random() * 18,
+      opacity: 0.4 + Math.random() * 0.6,
       char: chars[Math.floor(Math.random() * chars.length)],
     }));
   }
@@ -305,8 +334,25 @@ function useStars() {
       id: i,
       left: Math.random() * 100,
       top: Math.random() * 100,
-      size: 1 + Math.random() * 2,
-      duration: 3 + Math.random() * 4,
+      size: 1 + Math.random() * 3,
+      duration: 3 + Math.random() * 5,
+      delay: Math.random() * 6,
+    }));
+  }
+  return ref.current;
+}
+
+function useOrnaments() {
+  const ref = useRef();
+  if (!ref.current) {
+    const colors = ['#d0021b', '#0b7a3c', '#f2b84b', '#fffaf0'];
+    ref.current = Array.from({ length: ORNAMENT_COUNT }, (_, i) => ({
+      id: i,
+      left: 10 + Math.random() * 80,
+      top: -10 + Math.random() * 90,
+      size: 14 + Math.random() * 26,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      duration: 6 + Math.random() * 8,
       delay: Math.random() * 5,
     }));
   }
